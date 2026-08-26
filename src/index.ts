@@ -223,6 +223,46 @@ bot.command("removegroup", async (ctx) => {
   await ctx.reply("Tap a group to remove it:", { reply_markup: keyboard });
 });
 
+// ── /stats command (admin only) ─────────────────────────────────────────────
+
+bot.command("stats", async (ctx) => {
+  if (ctx.chat.type !== "private") return;
+  const adminId = Number(process.env.ADMIN_ID ?? "0");
+  if (adminId && ctx.from!.id !== adminId) return;
+
+  const allUsers = db.getAllUsers();
+  const totalUsers = allUsers.length;
+  const totalGroups = new Set(allUsers.flatMap((u) => u.groups.map((g) => g.chatId))).size;
+  const totalLinkedGroups = allUsers.reduce((s, u) => s + u.groups.length, 0);
+
+  const dbData = JSON.parse(
+    (await import("node:fs")).readFileSync(
+      (await import("node:path")).join(process.cwd(), "data", "users.json"),
+      "utf-8",
+    ),
+  ) as { calls?: unknown[] };
+  const totalCalls = dbData.calls?.length ?? 0;
+
+  const lines = [
+    `🟣 <b>DROVYN STATS</b>`,
+    ``,
+    `👥 Users: <b>${totalUsers}</b>`,
+    `💬 Groups: <b>${totalGroups}</b> unique (${totalLinkedGroups} linked)`,
+    `📡 Total calls: <b>${totalCalls}</b>`,
+  ];
+
+  // Top users by group count
+  const sorted = [...allUsers].sort((a, b) => b.groups.length - a.groups.length).slice(0, 5);
+  if (sorted.length > 0) {
+    lines.push(``, `🏆 <b>Top Users (by groups)</b>`);
+    for (const [i, u] of sorted.entries()) {
+      lines.push(`${i + 1}. <code>${u.userId}</code> — ${u.groups.length} groups`);
+    }
+  }
+
+  await ctx.reply(lines.join("\n"), { parse_mode: "HTML" });
+});
+
 // ── /pnl command ─────────────────────────────────────────────────────────────
 
 bot.command("pnl", async (ctx) => {
